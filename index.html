@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>For Sarah | Christmas Gift</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Great+Vibes&family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            velvet: { 950: '#24050c', 900: '#3a0b15', 800: '#561221', 700: '#6e192b' },
+            champagne: { 100: '#faf4e6', 200: '#f5e6c8', 300: '#ebd29b', 400: '#d4af37', 500: '#b38f24' },
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', '"Playfair Display"', 'Georgia', 'serif'],
+            display: ['"Playfair Display"', 'Georgia', 'serif'],
+            script: ['"Great Vibes"', 'cursive'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root { --bg-deep: #24050c; --bg-velvet: #3a0b15; --bg-maroon: #561221; --gold: #d4af37; --champagne: #f5e6c8; }
+    html { scroll-behavior: smooth; background-color: var(--bg-deep); color: var(--champagne); }
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 15% 35%, rgba(86, 18, 33, 0.72) 0%, transparent 50%),
+        radial-gradient(circle at 85% 65%, rgba(86, 18, 33, 0.6) 0%, transparent 48%),
+        linear-gradient(180deg, #24050c 0%, #3a0b15 28%, #561221 55%, #3a0b15 80%, #24050c 100%);
+      overflow-x: hidden;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    #snow-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+    .ambient-halo { position: absolute; border-radius: 9999px; background: radial-gradient(circle, rgba(212, 175, 55, 0.18) 0%, rgba(212, 175, 55, 0.04) 45%, transparent 72%); pointer-events: none; filter: blur(18px); }
+
+    @keyframes starPulse {
+      0%, 100% { filter: drop-shadow(0 0 12px rgba(245, 230, 200, 0.85)) drop-shadow(0 0 30px rgba(212, 175, 55, 0.65)); transform: scale(1); }
+      50% { filter: drop-shadow(0 0 22px rgba(255, 245, 210, 1)) drop-shadow(0 0 46px rgba(212, 175, 55, 0.85)); transform: scale(1.06); }
+    }
+    .tree-star-topper { transform-origin: 220px 44px; animation: starPulse 3.4s ease-in-out infinite; }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.42; transform: scale(0.86); filter: drop-shadow(0 0 3px rgba(245, 230, 200, 0.35)); }
+      50% { opacity: 1; transform: scale(1.25); filter: drop-shadow(0 0 12px rgba(255, 234, 170, 0.95)); }
+    }
+    .fairy-bulb { animation: twinkle 2.8s ease-in-out infinite; transform-origin: center; }
+
+    .ornament-item { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; position: absolute; z-index: 25; transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), left 0.55s cubic-bezier(0.22, 1, 0.36, 1), top 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55)); }
+    .ornament-item:hover { filter: drop-shadow(0 14px 24px rgba(212, 175, 55, 0.45)); transform: scale(1.1); }
+    .ornament-item.dragging { cursor: grabbing; z-index: 50; transition: none; transform: scale(1.16); filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.68)); }
+    .ornament-item.hung { cursor: pointer; z-index: 22; animation: gentleSway 4.6s ease-in-out infinite; transform-origin: top center; }
+    @keyframes gentleSway { 0%, 100% { transform: rotate(-3.2deg); } 50% { transform: rotate(3.2deg); } }
+
+    @keyframes sparklePop { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(2.1); opacity: 0; } }
+    .sparkle-burst { position: absolute; width: 46px; height: 46px; border-radius: 9999px; border: 1.5px solid #f5e6c8; box-shadow: 0 0 18px rgba(212, 175, 55, 0.8); pointer-events: none; animation: sparklePop 0.7s ease-out forwards; z-index: 40; }
+
+    .rope-scroller { overflow-x: auto; overflow-y: visible; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none; cursor: grab; user-select: none; touch-action: pan-x pan-y; }
+    .rope-scroller::-webkit-scrollbar { display: none; }
+    .rope-scroller.dragging { cursor: grabbing; scroll-snap-type: none; }
+
+    .polaroid-card { background: linear-gradient(160deg, #fffefb 0%, #f6f1e7 100%); padding: 12px 12px 48px 12px; border-radius: 2px; box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.62), 0 6px 16px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(212, 175, 55, 0.12); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease; position: relative; flex: 0 0 auto; scroll-snap-align: center; }
+    .polaroid-card:hover { transform: rotate(0deg) translateY(-10px) scale(1.04) !important; box-shadow: 0 34px 62px -12px rgba(0, 0, 0, 0.75), 0 0 24px rgba(212, 175, 55, 0.18); z-index: 25; }
+
+    .wood-clip { position: absolute; top: -24px; left: 50%; transform: translateX(-50%); width: 14px; height: 38px; background: linear-gradient(90deg, #8c6239 0%, #c89f6d 42%, #e0be8e 58%, #7a522d 100%); border-radius: 2px 2px 3px 3px; box-shadow: 0 5px 10px rgba(0, 0, 0, 0.42); z-index: 18; }
+    .wood-clip::after { content: ''; position: absolute; top: 16px; left: -1px; right: -1px; height: 4px; background: linear-gradient(90deg, #777 0%, #dcdcdc 50%, #555 100%); border-radius: 1px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+
+    .boxes-arena { position: relative; width: 100%; max-width: 780px; height: 310px; margin: 0 auto; }
+    @media (min-width: 640px) { .boxes-arena { height: 360px; } }
+    .gift-box-slot { position: absolute; bottom: 22px; left: 50%; width: 110px; height: 158px; margin-left: -55px; cursor: pointer; transition: transform 0.65s cubic-bezier(0.34, 1.24, 0.64, 1); user-select: none; -webkit-tap-highlight-color: transparent; z-index: 10; }
+    @media (min-width: 640px) { .gift-box-slot { width: 164px; height: 204px; margin-left: -82px; } }
+    .gift-box-lid { transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 18px 66px; }
+    .gift-box-slot.open .gift-box-lid { transform: translate(-20px, -44px) rotate(-36deg); }
+    .gift-box-slot:hover .box-hover-lift { transform: translateY(-4px); }
+    .box-hover-lift { transition: transform 0.35s ease; }
+
+    @keyframes playfulDodge { 0%, 100% { transform: translateX(0) rotate(0deg); } 25% { transform: translateX(-14px) rotate(-5deg); } 55% { transform: translateX(14px) rotate(5deg); } 80% { transform: translateX(-6px) rotate(-2deg); } }
+    .box-shake-inner.shaking { animation: playfulDodge 0.45s ease; }
+
+    .floating-letter-card { position: absolute; left: 50%; top: 0; width: 104px; height: 72px; margin-left: -52px; background: linear-gradient(145deg, #fffdf8 0%, #efe2c8 100%); border: 1.5px solid #d4af37; border-radius: 6px; box-shadow: 0 18px 34px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 30; opacity: 0; pointer-events: none; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease; }
+
+    #memory-map { width: 100%; height: 440px; border-radius: 22px; z-index: 1; background: #24050c; }
+    @media (min-width: 768px) { #memory-map { height: 540px; } }
+    .leaflet-container { font-family: 'Inter', sans-serif !important; background: #24050c !important; }
+    .leaflet-tile-pane { filter: sepia(0.32) hue-rotate(308deg) saturate(1.15) brightness(0.86) contrast(1.06); }
+    .leaflet-control-zoom a { background-color: #3a0b15 !important; color: #f5e6c8 !important; border-color: rgba(212, 175, 55, 0.35) !important; }
+    .photo-pin-wrapper { position: relative; width: 74px; height: 86px; display: flex; align-items: flex-start; justify-content: center; cursor: pointer; transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .photo-pin-wrapper:hover { transform: translateY(-7px) scale(1.1); }
+    .photo-pin-circle { width: 70px; height: 70px; border-radius: 14px; border: 2.5px solid #d4af37; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65); overflow: hidden; background: #3a0b15; position: relative; z-index: 2; }
+    .photo-pin-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .spotify-floating { position: fixed; left: 16px; bottom: 16px; z-index: 940; width: 58px; height: 58px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(212, 175, 55, 0.55); background: rgba(36, 5, 12, 0.94); transition: width 0.35s ease, height 0.35s ease; }
+    .spotify-floating.expanded { width: min(320px, calc(100vw - 32px)); height: 152px; }
+    .spotify-floating.expanded .spotify-mini-btn { display: none; }
+    .spotify-expanded-inner { display: none; width: 100%; height: 100%; position: relative; }
+    .spotify-floating.expanded .spotify-expanded-inner { display: block; }
+
+    .floating-audio { position: fixed; right: 16px; bottom: 16px; z-index: 950; transform: translateY(120px); background: rgba(36, 5, 12, 0.95); border: 1px solid rgba(212, 175, 55, 0.55); border-radius: 999px; padding: 8px 14px 8px 10px; display: flex; align-items: center; gap: 10px; transition: transform 0.35s ease; }
+    .floating-audio.visible { transform: translateY(0); }
+
+    .reveal { opacity: 0; transform: translateY(26px); transition: opacity 1s ease, transform 1s cubic-bezier(0.22, 1, 0.36, 1); }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    .editorial-modal { opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
+    .editorial-modal.open { opacity: 1; pointer-events: auto; }
+    .editorial-modal .modal-panel { transform: translateY(22px) scale(0.95); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .editorial-modal.open .modal-panel { transform: translateY(0) scale(1); }
+  </style>
+</head>
+<body class="selection:bg-champagne-400/35 selection:text-champagne-100">
+  <canvas id="snow-canvas"></canvas>
+  <audio id="persistent-voice-audio" preload="metadata"></audio>
+
+  <div id="spotify-floating" class="spotify-floating" style="display:none;">
+    <button id="spotify-expand-btn" type="button" class="spotify-mini-btn w-full h-full flex items-center justify-center text-champagne-400 text-xl">♪</button>
+    <div class="spotify-expanded-inner">
+      <button id="spotify-collapse-btn" type="button" class="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-velvet-950/90 text-champagne-100 text-xs">&times;</button>
+      <iframe id="spotify-iframe" class="w-full h-full border-0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+    </div>
+  </div>
+
+  <div id="floating-audio" class="floating-audio">
+    <button id="floating-play-btn" type="button" class="w-7 h-7 rounded-full bg-champagne-400 text-velvet-950 text-xs font-bold">⏸</button>
+    <span class="text-xs text-champagne-100">Voice note playing</span>
+  </div>
+
+  <main class="relative z-10 w-full overflow-x-hidden">
+    <!-- 1. MINIMAL HERO SECTION -->
+    <section class="relative min-h-[38vh] md:min-h-[44vh] flex flex-col items-center justify-center px-6 pt-20 pb-4 text-center">
+      <div class="ambient-halo w-[320px] h-[320px] sm:w-[460px] sm:h-[460px] top-0 left-1/2 -translate-x-1/2"></div>
+      <h1 class="relative font-display text-5xl sm:text-6xl md:text-7xl tracking-tight text-champagne-100 font-normal drop-shadow-[0_10px_28px_rgba(0,0,0,0.6)]">
+        <span class="italic text-champagne-400 font-normal mr-3">For</span>
+        <span id="recipient-name" class="font-medium">Sarah</span>
+      </h1>
+      <div class="w-16 h-[1px] bg-gradient-to-r from-transparent via-champagne-400/80 to-transparent mt-6"></div>
+    </section>
+
+    <!-- 2. REALISTIC INTERACTIVE CHRISTMAS TREE DECORATING GAME -->
+    <section class="relative w-full max-w-4xl mx-auto px-3 sm:px-6 pb-20 md:pb-28">
+      <div class="ambient-halo w-[340px] h-[340px] sm:w-[500px] sm:h-[500px] top-12 left-1/2 -translate-x-1/2"></div>
+      <div id="tree-stage" class="relative w-full max-w-[600px] h-[510px] sm:h-[600px] mx-auto select-none">
+        <svg id="christmas-tree-svg" viewBox="0 0 440 530" class="absolute left-1/2 top-0 -translate-x-1/2 w-[310px] sm:w-[400px] h-auto pointer-events-none drop-shadow-[0_32px_52px_rgba(0,0,0,0.68)]" aria-label="Christmas Tree">
+          <defs>
+            <linearGradient id="pineLayerDeep" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#194729" /><stop offset="48%" stop-color="#0f2f1a" /><stop offset="100%" stop-color="#071a0e" /></linearGradient>
+            <linearGradient id="pineLayerMid" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#27633b" /><stop offset="50%" stop-color="#154024" /><stop offset="100%" stop-color="#0b2414" /></linearGradient>
+            <linearGradient id="pineLayerTop" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#327848" /><stop offset="55%" stop-color="#1a4c2b" /><stop offset="100%" stop-color="#0d2916" /></linearGradient>
+            <radialGradient id="pineHighlight" cx="50%" cy="35%" r="55%"><stop offset="0%" stop-color="#47965d" stop-opacity="0.45" /><stop offset="100%" stop-color="#0d2916" stop-opacity="0" /></radialGradient>
+            <linearGradient id="metallicGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fff8d6" /><stop offset="35%" stop-color="#f2d682" /><stop offset="70%" stop-color="#c99c28" /><stop offset="100%" stop-color="#7c5a10" /></linearGradient>
+            <linearGradient id="trunkBark" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#2b160b" /><stop offset="35%" stop-color="#5a341c" /><stop offset="68%" stop-color="#432512" /><stop offset="100%" stop-color="#1e0f07" /></linearGradient>
+            <radialGradient id="treeSkirt" cx="50%" cy="40%" r="50%"><stop offset="0%" stop-color="#7a1829" /><stop offset="70%" stop-color="#420b15" /><stop offset="100%" stop-color="#1e0308" /></radialGradient>
+          </defs>
+          <ellipse cx="220" cy="482" rx="142" ry="26" fill="rgba(0,0,0,0.52)" />
+          <ellipse cx="220" cy="476" rx="108" ry="18" fill="url(#treeSkirt)" stroke="#d4af37" stroke-width="1" stroke-opacity="0.35" />
+          <path d="M196,412 L244,412 L248,476 Q220,484 192,476 Z" fill="url(#trunkBark)" />
+          <path d="M206,415 L208,472 M224,415 L222,474 M236,415 L238,471" stroke="#241208" stroke-width="1.5" opacity="0.55" />
+          <path d="M220,256 L176,302 L144,316 L112,356 L84,368 L52,418 L92,412 L110,432 L154,420 L186,438 L220,424 L254,438 L286,420 L330,432 L348,412 L388,418 L356,368 L328,356 L296,316 L264,302 Z" fill="url(#pineLayerDeep)" />
+          <path d="M220,262 L158,332 L98,382 L68,412 Q220,446 372,412 L342,382 L282,332 Z" fill="url(#pineHighlight)" />
+          <path d="M220,192 L176,236 L142,250 L108,298 L78,338 L120,332 L146,350 L184,336 L220,354 L256,336 L294,350 L320,332 L362,338 L332,298 L298,250 L264,236 Z" fill="url(#pineLayerMid)" />
+          <path d="M220,198 L162,262 L106,318 Q220,352 334,318 L278,262 Z" fill="url(#pineHighlight)" />
+          <path d="M220,136 L178,180 L146,196 L112,248 L148,244 L178,264 L220,248 L262,264 L292,244 L328,248 L294,196 L262,180 Z" fill="url(#pineLayerDeep)" />
+          <path d="M220,142 L166,204 L126,238 Q220,268 314,238 L274,204 Z" fill="url(#pineHighlight)" />
+          <path d="M220,86 L180,128 L146,162 L168,166 L188,184 L220,172 L252,184 L272,166 L294,162 L260,128 Z" fill="url(#pineLayerMid)" />
+          <path d="M220,46 L186,98 L168,122 L194,126 L220,136 L246,126 L272,122 L254,98 Z" fill="url(#pineLayerTop)" />
+          <path d="M174,128 Q220,152 266,128" fill="none" stroke="#d4af37" stroke-width="1.8" opacity="0.6" stroke-dasharray="2 3" />
+          <path d="M148,194 Q220,232 292,194" fill="none" stroke="#f5e6c8" stroke-width="2" opacity="0.52" stroke-dasharray="2 4" />
+          <path d="M118,268 Q220,318 322,268" fill="none" stroke="#d4af37" stroke-width="2.2" opacity="0.5" stroke-dasharray="2 4" />
+          <path d="M88,354 Q220,414 352,354" fill="none" stroke="#f5e6c8" stroke-width="2.2" opacity="0.44" stroke-dasharray="2 4" />
+          <g stroke="#5ea873" stroke-width="1" stroke-linecap="round" opacity="0.28">
+            <line x1="210" y1="88" x2="196" y2="108" /><line x1="230" y1="88" x2="244" y2="108" />
+            <line x1="176" y1="168" x2="158" y2="190" /><line x1="264" y1="168" x2="282" y2="190" />
+            <line x1="142" y1="260" x2="122" y2="286" /><line x1="298" y1="260" x2="318" y2="286" />
+            <line x1="112" y1="358" x2="88" y2="386" /><line x1="328" y1="358" x2="352" y2="386" />
+          </g>
+          <circle class="fairy-bulb" style="animation-delay:0.2s" cx="192" cy="134" r="3.2" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:1.1s" cx="246" cy="136" r="3.2" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:0.7s" cx="164" cy="204" r="3.6" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:1.6s" cx="220" cy="222" r="3.6" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:0.4s" cx="276" cy="202" r="3.6" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:1.9s" cx="138" cy="284" r="3.8" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:0.8s" cx="198" cy="304" r="3.8" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:1.3s" cx="258" cy="302" r="3.8" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:2.2s" cx="304" cy="280" r="3.8" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:0.5s" cx="108" cy="376" r="4" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:1.5s" cx="176" cy="396" r="4" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:2.4s" cx="252" cy="394" r="4" fill="#fff0be" />
+          <circle class="fairy-bulb" style="animation-delay:0.9s" cx="328" cy="374" r="4" fill="#fff0be" />
+          <g class="tree-star-topper">
+            <polygon points="220,10 230,34 256,36 236,53 242,79 220,65 198,79 204,53 184,36 210,34" fill="url(#metallicGold)" stroke="#fff8d6" stroke-width="1" />
+            <polygon points="220,10 220,46 230,34" fill="#fff8d6" opacity="0.65" />
+            <polygon points="256,36 220,46 236,53" fill="#fff8d6" opacity="0.45" />
+            <polygon points="242,79 220,46 220,65" fill="#7c5a10" opacity="0.4" />
+            <polygon points="198,79 220,46 204,53" fill="#7c5a10" opacity="0.45" />
+            <polygon points="184,36 220,46 210,34" fill="#fff8d6" opacity="0.4" />
+          </g>
+        </svg>
+        <div id="ornaments-layer" class="absolute inset-0"></div>
+      </div>
+    </section>
+
+    <!-- 3. HORIZONTAL POLAROID CLOTHESLINE -->
+    <section class="relative w-full py-12 md:py-20 overflow-hidden reveal">
+      <div id="rope-scroller" class="rope-scroller relative w-full pt-8 pb-20">
+        <div id="rope-track" class="relative inline-flex items-start px-10 sm:px-20 gap-9 sm:gap-14 min-w-full">
+          <svg id="rope-svg" class="absolute left-0 top-0 h-[104px] pointer-events-none z-10 overflow-visible" preserveAspectRatio="none"></svg>
+          <div id="polaroid-strip" class="relative z-10 inline-flex items-start gap-9 sm:gap-14 pt-[52px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. REALISTIC 3 VELVET GIFT BOXES SHELL GAME -->
+    <section id="gift-game-section" class="relative w-full max-w-4xl mx-auto px-4 sm:px-6 py-16 md:py-24 reveal">
+      <div class="ambient-halo w-[320px] h-[240px] sm:w-[540px] sm:h-[280px] bottom-4 left-1/2 -translate-x-1/2"></div>
+      <div class="boxes-arena" id="boxes-arena">
+        <div id="floating-letter-card" class="floating-letter-card">
+          <span class="w-1.5 h-1.5 rounded-full bg-champagne-400 mb-1"></span>
+          <span id="card-label-text" class="font-serif italic text-base text-velvet-900 font-semibold leading-none">For Sarah</span>
+        </div>
+        <div id="boxes-container" class="relative w-full h-full"></div>
+      </div>
+    </section>
+
+    <!-- 5. INTERACTIVE MEMORY MAP -->
+    <section class="w-full max-w-5xl mx-auto px-4 sm:px-8 py-12 md:py-20 reveal">
+      <div class="bg-velvet-950/65 backdrop-blur-md rounded-[30px] p-2.5 sm:p-4 shadow-[0_30px_70px_-18px_rgba(0,0,0,0.72)] border border-champagne-400/30">
+        <div id="memory-map"></div>
+      </div>
+    </section>
+
+    <!-- 6. FOOTER MESSAGE (EXACT REFERENCE DESIGN) -->
+    <footer class="w-full max-w-3xl mx-auto px-6 sm:px-10 pt-14 pb-28 md:pt-20 md:pb-36 text-center reveal">
+      <div class="bg-velvet-950/45 backdrop-blur-sm border border-champagne-400/20 rounded-[32px] px-7 py-12 sm:px-14 sm:py-16 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
+        <div class="w-12 h-[1px] bg-champagne-400/75 mx-auto mb-9"></div>
+        <p id="footer-letter-text" class="font-serif text-2xl sm:text-3xl leading-[1.85] text-champagne-100 whitespace-pre-line font-normal"></p>
+        <p id="footer-letter-sender" class="font-script text-3xl sm:text-4xl text-champagne-400 mt-8"></p>
+        <a id="song-link-btn" href="#" target="_blank" rel="noopener" class="hidden inline-block mt-6 px-5 py-2 rounded-full border border-champagne-400/50 text-champagne-200 text-xs tracking-wide hover:bg-champagne-400/15">Listen to Song</a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- LETTER MODAL -->
+  <div id="letter-modal" class="editorial-modal fixed inset-0 z-50 flex items-center justify-center p-5 bg-velvet-950/80 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="modal-panel relative w-full max-w-lg bg-champagne-100 rounded-[28px] px-7 py-10 sm:px-12 sm:py-12 shadow-2xl border border-champagne-400/70 text-center">
+      <button id="close-letter-modal" type="button" aria-label="Close" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-champagne-200 hover:bg-champagne-300/60 text-velvet-900 flex items-center justify-center transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+      <div class="w-10 h-[1px] bg-champagne-400 mx-auto mb-6"></div>
+      <p id="modal-letter-text" class="font-serif text-2xl sm:text-[26px] leading-[1.75] text-velvet-900 whitespace-pre-line"></p>
+      <p id="modal-letter-sender" class="font-script text-3xl text-velvet-800 mt-7"></p>
+      <div id="voice-player-box" class="mt-6 flex items-center gap-3 bg-velvet-900/10 border border-velvet-900/20 rounded-full px-4 py-2 hidden">
+        <button id="voice-play-btn" type="button" class="w-9 h-9 rounded-full bg-velvet-900 text-champagne-100 text-sm">▶</button>
+        <div class="flex-1 h-1.5 bg-velvet-900/20 rounded-full overflow-hidden"><div id="voice-progress-bar" class="h-full w-0 bg-velvet-800"></div></div>
+        <span class="text-xs text-velvet-900 font-medium">Voice</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCATION MODAL -->
+  <div id="location-modal" class="editorial-modal fixed inset-0 z-50 flex items-center justify-center p-5 bg-velvet-950/80 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="modal-panel relative w-full max-w-md bg-champagne-100 rounded-[26px] overflow-hidden shadow-2xl border border-champagne-400/60">
+      <button id="close-location-modal" type="button" aria-label="Close" class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-champagne-100/90 hover:bg-white text-velvet-900 flex items-center justify-center shadow-md transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+      <div class="aspect-[4/3] w-full bg-velvet-900/10 overflow-hidden"><img id="loc-modal-img" src="" alt="" class="w-full h-full object-cover" /></div>
+      <div class="p-6 sm:p-7 text-left">
+        <h3 id="loc-modal-title" class="font-display text-2xl text-velvet-900 font-medium mb-2"></h3>
+        <p id="loc-modal-desc" class="text-velvet-800/85 text-sm sm:text-base leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN MODAL (#admin) -->
+  <div id="admin-modal" class="editorial-modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-velvet-950/90 backdrop-blur-md overflow-y-auto">
+    <div class="modal-panel relative w-full max-w-3xl bg-champagne-100 text-velvet-900 rounded-[26px] p-6 sm:p-8 border border-champagne-400/70 my-auto">
+      <button id="close-admin-modal" type="button" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-champagne-200 text-velvet-900">&times;</button>
+
+      <div id="admin-login-view" class="space-y-4 py-4">
+        <h2 class="font-display text-3xl text-velvet-900">Admin Access</h2>
+        <input id="admin-password-input" type="password" placeholder="Password" class="w-full rounded-xl border border-velvet-900/20 bg-white px-4 py-3" />
+        <p id="admin-error" class="text-sm text-red-700 hidden">Wrong password.</p>
+        <button id="admin-login-btn" type="button" class="w-full rounded-xl bg-velvet-900 text-champagne-100 py-3 font-medium">Unlock</button>
+      </div>
+
+      <div id="admin-editor-view" class="space-y-3.5 hidden max-h-[80vh] overflow-y-auto pr-1 text-right" dir="rtl">
+        <h2 class="font-display text-3xl text-velvet-900">لوحة تحكم الهدية (GitHub → Vercel)</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-champagne-200/70 p-3.5 rounded-2xl border border-velvet-900/15">
+          <input id="gh-owner" type="text" placeholder="GitHub Owner" class="rounded-xl border border-velvet-900/20 bg-white px-3 py-2 text-xs" />
+          <input id="gh-repo" type="text" placeholder="Repository Name" class="rounded-xl border border-velvet-900/20 bg-white px-3 py-2 text-xs" />
+          <input id="gh-branch" type="text" value="main" placeholder="Branch (main)" class="rounded-xl border border-velvet-900/20 bg-white px-3 py-2 text-xs" />
+          <input id="gh-token" type="password" placeholder="GitHub Token (Contents: Read & Write)" class="sm:col-span-3 rounded-xl border border-velvet-900/20 bg-white px-3 py-2 text-xs" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input id="cfg-recipient" type="text" placeholder="2. الاسم" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
+          <input id="cfg-song-link" type="url" placeholder="3. لينك الأغنية" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
+          <input id="cfg-location-link" type="url" placeholder="4. لينك اللوكيشن (Google Maps)" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
+          <input id="cfg-spotify" type="url" placeholder="5. لينك الموسيقى (Spotify)" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-medium">1. صور الحبل</span>
+            <div class="flex gap-2">
+              <button id="clear-rope-photos-btn" type="button" class="rounded-xl border border-red-700/50 text-red-700 px-3 py-1.5 text-xs">مسح الكل</button>
+              <label class="cursor-pointer rounded-xl bg-velvet-900 text-champagne-100 px-3.5 py-1.5 text-xs font-medium">
+                إضافة صور
+                <input id="add-rope-photos-input" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div id="rope-photos-preview" class="flex flex-wrap gap-2.5"></div>
+        </div>
+
+        <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-medium">6. مقطع صوتي داخل الرسالة</span>
+            <label class="cursor-pointer rounded-xl bg-velvet-900 text-champagne-100 px-3.5 py-1.5 text-xs font-medium">
+              رفع مقطع صوتي
+              <input id="upload-voice-input" type="file" accept="audio/*" class="hidden" />
+            </label>
+          </div>
+          <p id="voice-upload-status" class="text-xs text-velvet-800 truncate"></p>
+        </div>
+
+        <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-medium">7. صور اللوكيشن</span>
+            <div class="flex gap-2">
+              <button id="clear-location-photos-btn" type="button" class="rounded-xl border border-red-700/50 text-red-700 px-3 py-1.5 text-xs">مسح الكل</button>
+              <label class="cursor-pointer rounded-xl bg-velvet-900 text-champagne-100 px-3.5 py-1.5 text-xs font-medium">
+                إضافة صور اللوكيشن
+                <input id="add-location-photos-input" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div id="location-photos-preview" class="flex flex-wrap gap-2.5"></div>
+        </div>
+
+        <div class="flex gap-3 pt-1">
+          <button id="admin-apply-btn" type="button" class="flex-1 rounded-xl border border-velvet-900 text-velvet-900 py-2.5 text-sm font-medium">معاينة مباشرة</button>
+          <button id="admin-publish-gh-btn" type="button" class="flex-1 rounded-xl bg-velvet-900 text-champagne-100 py-2.5 text-sm font-medium">رفع ونشر على GitHub (Vercel)</button>
+        </div>
+        <p id="admin-status" class="text-xs text-velvet-900 font-medium break-all"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    const CONFIG = {
+      recipientName: 'Sarah',
+      letterSender: 'Always yours, Daniel',
+      cardLabel: 'For Sarah',
+      songUrl: '',
+      locationUrl: '',
+      spotifyUrl: 'https://open.spotify.com/track/0bYg9bo50gSsH3LtXe2SQn',
+      voiceNoteUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+      letterText: 'Every winter reminds me that your presence is the warmest place I know.\nThank you for turning ordinary days into cherished memories and filling every quiet moment with laughter.\nMerry Christmas to the most wonderful part of my life.',
+      treeOrnamentColors: { baublePrimary: '#9e192b', baubleSecondary: '#d4af37', baubleAccent: '#f5e6c8', stocking: '#8c1424' },
+      polaroidPhotos: [
+        { imageUrl: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=700&q=80', caption: 'Our first Christmas Eve', date: 'Dec 24' },
+        { imageUrl: 'https://images.unsplash.com/photo-1511988617509-a57c8a288659?auto=format&fit=crop&w=700&q=80', caption: 'Golden lights & laughter', date: 'Dec 19' },
+        { imageUrl: 'https://images.unsplash.com/photo-1482517967863-00e15c9b44be?auto=format&fit=crop&w=700&q=80', caption: 'Warm winter evenings', date: 'Nov 28' },
+        { imageUrl: 'https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=700&q=80', caption: 'Every little detail', date: 'Dec 12' },
+        { imageUrl: 'https://images.unsplash.com/photo-1513297887119-d46091b24bfa?auto=format&fit=crop&w=700&q=80', caption: 'Unforgettable memories', date: 'Dec 25' },
+      ],
+      mapLocations: [
+        { lat: 40.7736, lng: -73.9566, imageUrl: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=700&q=80', title: 'The First Place We Met', description: 'That quiet café corner where a single cup of coffee turned into hours of talking.' },
+        { lat: 40.7614, lng: -73.9776, imageUrl: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=700&q=80', title: 'Under the City Lights', description: 'Our favorite evening walk beneath the glowing winter streets.' },
+        { lat: 40.7829, lng: -73.9654, imageUrl: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=700&q=80', title: 'Our Winter Bench', description: 'Cold air, warm hands, and a memory I will keep forever.' },
+      ],
+    };
+
+    let currentConfig = JSON.parse(JSON.stringify(CONFIG));
+    let leafletMap = null, mapMarkersLayer = null, audioCtx = null;
+
+    function playChime(freq = 880) {
+      try {
+        if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; audioCtx = new AC(); }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.5, audioCtx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.55);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.56);
+      } catch (_) {}
+    }
+
+    const snowCanvas = document.getElementById('snow-canvas'), sCtx = snowCanvas.getContext('2d');
+    const flakes = Array.from({ length: 58 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: Math.random() * 2.1 + 0.8, d: Math.random() * 0.65 + 0.25, drift: (Math.random() - 0.5) * 0.45 }));
+    addEventListener('resize', () => { snowCanvas.width = innerWidth; snowCanvas.height = innerHeight; });
+    snowCanvas.width = innerWidth; snowCanvas.height = innerHeight;
+    (function drawSnow() {
+      sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      for (const f of flakes) {
+        sCtx.beginPath(); sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        sCtx.fillStyle = 'rgba(245, 230, 200, 0.72)'; sCtx.fill();
+        f.y += f.d; f.x += f.drift;
+        if (f.y > snowCanvas.height + 6) { f.y = -6; f.x = Math.random() * snowCanvas.width; }
+      }
+      requestAnimationFrame(drawSnow);
+    })();
+
+    // Reference Tree Game (Baubles, Star, Stocking, Candy Cane + Sparkles + Drag & Tap)
+    const TREE_SPOTS = [
+      { x: 49, y: 21 }, { x: 42, y: 34 }, { x: 58, y: 35 }, { x: 36, y: 49 },
+      { x: 50, y: 47 }, { x: 63, y: 50 }, { x: 31, y: 64 }, { x: 45, y: 63 },
+      { x: 57, y: 65 }, { x: 69, y: 63 }, { x: 37, y: 76 }, { x: 52, y: 75 }, { x: 65, y: 76 },
+    ];
+    function buildOrnaments() {
+      const c = currentConfig.treeOrnamentColors || CONFIG.treeOrnamentColors;
+      return [
+        { id: 'o1', type: 'bauble', color: c.baublePrimary, highlight: '#ff8da1', size: 46, sx: 6, sy: 14, swayDelay: '0s' },
+        { id: 'o2', type: 'bauble', color: c.baubleSecondary, highlight: '#fff7cc', size: 50, sx: 83, sy: 12, swayDelay: '0.7s' },
+        { id: 'o3', type: 'star', color: c.baubleAccent, highlight: '#ffffff', size: 48, sx: 3, sy: 41, swayDelay: '1.2s' },
+        { id: 'o4', type: 'stocking', color: c.stocking, highlight: '#ff7b8e', size: 54, sx: 84, sy: 42, swayDelay: '0.4s' },
+        { id: 'o5', type: 'candy', color: '#d92638', highlight: '#fffdf9', size: 50, sx: 7, sy: 69, swayDelay: '1.6s' },
+        { id: 'o6', type: 'bauble', color: c.baubleSecondary, highlight: '#fff7cc', size: 44, sx: 83, sy: 71, swayDelay: '2.1s' },
+        { id: 'o7', type: 'bauble', color: c.baublePrimary, highlight: '#ff8da1', size: 42, sx: 14, sy: 87, swayDelay: '1.1s' },
+        { id: 'o8', type: 'star', color: c.baubleSecondary, highlight: '#fff8d6', size: 44, sx: 76, sy: 88, swayDelay: '0.3s' },
+      ];
+    }
+    function renderOrnamentSvg(o) {
+      if (o.type === 'star') {
+        return `<svg viewBox="0 0 64 64" width="${o.size}" height="${o.size}"><defs><radialGradient id="sg-${o.id}" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="55%" stop-color="${o.color}"/><stop offset="100%" stop-color="#9e7b1b"/></radialGradient></defs><circle cx="32" cy="7" r="4" fill="none" stroke="#f5e6c8" stroke-width="1.6"/><polygon points="32,12 39,25 54,27 43,38 46,53 32,45 18,53 21,38 10,27 25,25" fill="url(#sg-${o.id})" stroke="#d4af37" stroke-width="1.1"/></svg>`;
+      }
+      if (o.type === 'stocking') {
+        return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><defs><linearGradient id="st-${o.id}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="45%" stop-color="${o.color}"/><stop offset="100%" stop-color="#3b050e"/></linearGradient></defs><path d="M24,14 L44,14 L44,37 C44,45 41,51 33,55 L23,60 C16,63 9,59 9,52 C9,47 13,44 19,42 L24,40 Z" fill="url(#st-${o.id})" stroke="#d4af37" stroke-width="1.2"/><rect x="21" y="9" width="26" height="10" rx="4" fill="#faf4e6" stroke="#d4af37" stroke-width="1"/><path d="M25,41 L43,34" stroke="#f5e6c8" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+      }
+      if (o.type === 'candy') {
+        return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><path d="M20,58 L20,27 C20,14 44,14 44,27" fill="none" stroke="#fffdf9" stroke-width="10" stroke-linecap="round"/><path d="M20,58 L20,27 C20,14 44,14 44,27" fill="none" stroke="${o.color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="7 8"/><circle cx="32" cy="8" r="3.5" fill="none" stroke="#d4af37" stroke-width="1.5"/></svg>`;
+      }
+      return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><defs><radialGradient id="bg-${o.id}" cx="32%" cy="28%" r="68%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="38%" stop-color="${o.color}"/><stop offset="100%" stop-color="#24040a"/></radialGradient></defs><rect x="26" y="9" width="12" height="9" rx="2" fill="#e6c667" stroke="#8c6814" stroke-width="1"/><circle cx="32" cy="6" r="4" fill="none" stroke="#f5e6c8" stroke-width="1.6"/><circle cx="32" cy="41" r="23" fill="url(#bg-${o.id})" stroke="rgba(245,230,200,0.45)" stroke-width="1"/><ellipse cx="24" cy="31" rx="6" ry="10" transform="rotate(-24 24 31)" fill="rgba(255,255,255,0.34)"/></svg>`;
+    }
+    function spawnSparkle(stage, leftPct, topPct) {
+      const sp = document.createElement('div');
+      sp.className = 'sparkle-burst'; sp.style.left = `calc(${leftPct}% - 23px)`; sp.style.top = `calc(${topPct}% - 23px)`;
+      stage.appendChild(sp); setTimeout(() => sp.remove(), 750);
+    }
+    function initTreeGame() {
+      const layer = document.getElementById('ornaments-layer'), stage = document.getElementById('tree-stage');
+      layer.innerHTML = '';
+      const ornaments = buildOrnaments();
+      let spotCursor = 0;
+      ornaments.forEach((o) => {
+        const el = document.createElement('div');
+        el.className = 'ornament-item'; el.innerHTML = renderOrnamentSvg(o);
+        el.style.left = `${o.sx}%`; el.style.top = `${o.sy}%`; el.style.animationDelay = o.swayDelay;
+        let isHung = false, isDragging = false, moved = false, startX = 0, startY = 0;
+        const hangAt = (lp, tp) => {
+          const spot = TREE_SPOTS[spotCursor % TREE_SPOTS.length]; spotCursor++;
+          const fl = lp !== undefined ? Math.max(26, Math.min(72, lp)) : spot.x;
+          const ft = tp !== undefined ? Math.max(18, Math.min(79, tp)) : spot.y;
+          isHung = true; el.classList.remove('dragging'); el.classList.add('hung');
+          el.style.left = `${fl}%`; el.style.top = `${ft}%`;
+          playChime(820 + spotCursor * 45); spawnSparkle(stage, fl, ft);
+        };
+        el.addEventListener('pointerdown', (e) => {
+          if (isHung) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; playChime(1046); return; }
+          isDragging = true; moved = false; startX = e.clientX; startY = e.clientY;
+          el.classList.add('dragging'); el.setPointerCapture(e.pointerId);
+        });
+        el.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 7) moved = true;
+          const rect = stage.getBoundingClientRect();
+          el.style.left = `${((e.clientX - rect.left - o.size / 2) / rect.width) * 100}%`;
+          el.style.top = `${((e.clientY - rect.top - o.size / 2) / rect.height) * 100}%`;
+        });
+        const finish = (e) => {
+          if (!isDragging) return; isDragging = false;
+          try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (!moved) { hangAt(); return; }
+          const rect = stage.getBoundingClientRect();
+          const cx = ((e.clientX - rect.left) / rect.width) * 100, cy = ((e.clientY - rect.top) / rect.height) * 100;
+          if (cx > 20 && cx < 80 && cy > 12 && cy < 86) hangAt(cx - 5, cy - 5);
+          else { el.classList.remove('dragging'); el.style.left = `${o.sx}%`; el.style.top = `${o.sy}%`; }
+        };
+        el.addEventListener('pointerup', finish); el.addEventListener('pointercancel', finish);
+        layer.appendChild(el);
+      });
+    }
+
+    function renderPolaroids() {
+      const strip = document.getElementById('polaroid-strip'); strip.innerHTML = '';
+      const tilts = [-4.2, 3.4, -2.6, 4.5, -3.5, 2.8];
+      currentConfig.polaroidPhotos.forEach((p, idx) => {
+        const card = document.createElement('div');
+        card.className = 'polaroid-card w-[188px] sm:w-[228px]';
+        card.style.transform = `rotate(${tilts[idx % tilts.length]}deg)`;
+        card.innerHTML = `<div class="wood-clip"></div><img src="${p.imageUrl}" class="w-full h-[190px] sm:h-[220px] object-cover" /><p class="font-serif italic text-center text-velvet-900 mt-3">${p.caption || ''}</p>`;
+        strip.appendChild(card);
+      });
+      const svg = document.getElementById('rope-svg'), track = document.getElementById('rope-track');
+      const totalW = Math.max(track.scrollWidth, innerWidth);
+      svg.setAttribute('width', totalW); svg.style.width = `${totalW}px`;
+      const segs = Math.max(1, Math.ceil(totalW / 320));
+      let d = '';
+      for (let i = 0; i < segs; i++) {
+        const x0 = i * 320, x1 = (i + 1) * 320, xm = (x0 + x1) / 2;
+        d += (i === 0 ? `M ${x0} 22 ` : '') + `Q ${xm} 54 ${x1} 22 `;
+      }
+      svg.innerHTML = `<path d="${d}" fill="none" stroke="#d4af37" stroke-width="3" opacity="0.78" />`;
+    }
+
+    // Reference 3 Velvet Gift Boxes Shell Game
+    const BOX_PALETTES = [
+      { body: '#7f1428', bodyDark: '#470612', ribbon: '#d4af37', ribbonLight: '#fff3bd' },
+      { body: '#144732', bodyDark: '#072418', ribbon: '#f5e6c8', ribbonLight: '#ffffff' },
+      { body: '#8c6528', bodyDark: '#4a320d', ribbon: '#faf4e6', ribbonLight: '#ffffff' },
+    ];
+    let gameStarted = false, gameShuffled = false, winningBoxIndex = 1, boxSlots = [], currentOrder = [0, 1, 2];
+    function getBoxX(slotIdx) { return (slotIdx - 1) * (innerWidth < 640 ? 118 : 225); }
+    function renderGiftBoxSvg(pal) {
+      return `<div class="box-shake-inner w-full h-full"><div class="box-hover-lift w-full h-full"><svg viewBox="0 0 180 216" class="w-full h-full overflow-visible"><ellipse cx="90" cy="204" rx="68" ry="11" fill="rgba(0,0,0,0.48)"/><rect x="18" y="84" width="144" height="118" rx="8" fill="${pal.body}" stroke="rgba(255,255,255,0.14)" stroke-width="1"/><rect x="78" y="84" width="24" height="118" fill="${pal.ribbon}"/><g class="gift-box-lid"><rect x="10" y="60" width="160" height="30" rx="6" fill="${pal.body}" stroke="rgba(255,255,255,0.18)" stroke-width="1"/><rect x="78" y="60" width="24" height="30" fill="${pal.ribbon}"/><path d="M90,60 C72,34 42,36 46,54 C49,64 74,62 90,60 Z" fill="${pal.ribbonLight}" stroke="${pal.ribbon}" stroke-width="1.5"/><path d="M90,60 C108,34 138,36 134,54 C131,64 106,62 90,60 Z" fill="${pal.ribbonLight}" stroke="${pal.ribbon}" stroke-width="1.5"/><circle cx="90" cy="60" r="8" fill="${pal.ribbon}"/></g></svg></div></div>`;
+    }
+    function initGiftBoxesGame() {
+      const container = document.getElementById('boxes-container'); container.innerHTML = '';
+      gameStarted = false; gameShuffled = false; currentOrder = [0, 1, 2]; winningBoxIndex = Math.floor(Math.random() * 3);
+      boxSlots = [0, 1, 2].map((boxId) => {
+        const slot = document.createElement('div');
+        slot.className = 'gift-box-slot'; slot.style.transform = `translateX(${getBoxX(boxId)}px)`;
+        slot.innerHTML = renderGiftBoxSvg(BOX_PALETTES[boxId]);
+        slot.addEventListener('click', () => {
+          if (!gameShuffled) return;
+          if (boxId === winningBoxIndex) { slot.classList.add('open'); playChime(1046); setTimeout(openLetterModal, 460); }
+          else { const inner = slot.querySelector('.box-shake-inner'); inner.classList.remove('shaking'); void inner.offsetWidth; inner.classList.add('shaking'); playChime(310); }
+        });
+        container.appendChild(slot); return slot;
+      });
+      new IntersectionObserver((entries) => {
+        if (!entries[0].isIntersecting || gameStarted) return;
+        gameStarted = true;
+        const card = document.getElementById('floating-letter-card'), winSlot = boxSlots[winningBoxIndex];
+        const winX = getBoxX(currentOrder.indexOf(winningBoxIndex));
+        winSlot.classList.add('open');
+        card.style.opacity = '1'; card.style.transform = `translateX(${winX}px) translateY(155px) scale(0.72)`;
+        setTimeout(() => { card.style.opacity = '0'; card.style.transform = `translateX(${winX}px) translateY(205px) scale(0.45)`; winSlot.classList.remove('open'); }, 1100);
+        let swaps = 0;
+        const timer = setInterval(() => {
+          const a = Math.floor(Math.random() * 3), b = (a + 1 + Math.floor(Math.random() * 2)) % 3;
+          [currentOrder[a], currentOrder[b]] = [currentOrder[b], currentOrder[a]];
+          currentOrder.forEach((boxId, slotIdx) => { boxSlots[boxId].style.transform = `translateX(${getBoxX(slotIdx)}px)`; });
+          if (++swaps >= 5) { clearInterval(timer); gameShuffled = true; }
+        }, 560);
+      }, { threshold: 0.42 }).observe(document.getElementById('gift-game-section'));
+    }
+
+    function renderMap() {
+      if (leafletMap) leafletMap.remove();
+      const first = currentConfig.mapLocations[0] || { lat: 40.7736, lng: -73.9566 };
+      leafletMap = L.map('memory-map', { center: [first.lat, first.lng], zoom: 12, zoomControl: false, scrollWheelZoom: false });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(leafletMap);
+      mapMarkersLayer = L.layerGroup().addTo(leafletMap);
+      currentConfig.mapLocations.forEach((loc) => {
+        const icon = L.divIcon({ className: '', html: `<div class="photo-pin-wrapper"><div class="photo-pin-circle"><img src="${loc.imageUrl}" /></div></div>`, iconSize: [74, 86], iconAnchor: [37, 43] });
+        const m = L.marker([loc.lat, loc.lng], { icon }).addTo(mapMarkersLayer);
+        m.on('click', () => {
+          document.getElementById('loc-modal-img').src = loc.imageUrl;
+          document.getElementById('loc-modal-title').textContent = loc.title;
+          document.getElementById('loc-modal-desc').textContent = loc.description;
+          document.getElementById('location-modal').classList.add('open');
+        });
+      });
+    }
+
+    const voiceAudio = document.getElementById('persistent-voice-audio'), voiceBtn = document.getElementById('voice-play-btn'), voiceBar = document.getElementById('voice-progress-bar'), floatAudio = document.getElementById('floating-audio'), floatBtn = document.getElementById('floating-play-btn'), letterModal = document.getElementById('letter-modal');
+    function toggleVoice() { if (!currentConfig.voiceNoteUrl) return; voiceAudio.paused ? voiceAudio.play().catch(() => {}) : voiceAudio.pause(); }
+    voiceBtn.addEventListener('click', toggleVoice); floatBtn.addEventListener('click', toggleVoice);
+    voiceAudio.addEventListener('play', () => { voiceBtn.textContent = '⏸'; floatBtn.textContent = '⏸'; if (!letterModal.classList.contains('open')) floatAudio.classList.add('visible'); });
+    voiceAudio.addEventListener('pause', () => { voiceBtn.textContent = '▶'; floatBtn.textContent = '▶'; floatAudio.classList.remove('visible'); });
+    voiceAudio.addEventListener('timeupdate', () => { if (voiceAudio.duration) voiceBar.style.width = `${(voiceAudio.currentTime / voiceAudio.duration) * 100}%`; });
+
+    function openLetterModal() {
+      document.getElementById('modal-letter-text').textContent = currentConfig.letterText;
+      document.getElementById('modal-letter-sender').textContent = currentConfig.letterSender;
+      document.getElementById('voice-player-box').classList.toggle('hidden', !currentConfig.voiceNoteUrl);
+      letterModal.classList.add('open'); floatAudio.classList.remove('visible');
+    }
+    document.getElementById('close-letter-modal').addEventListener('click', () => { letterModal.classList.remove('open'); if (!voiceAudio.paused) floatAudio.classList.add('visible'); });
+    document.getElementById('close-location-modal').addEventListener('click', () => document.getElementById('location-modal').classList.remove('open'));
+
+    const spFloat = document.getElementById('spotify-floating');
+    document.getElementById('spotify-expand-btn').addEventListener('click', () => spFloat.classList.add('expanded'));
+    document.getElementById('spotify-collapse-btn').addEventListener('click', () => spFloat.classList.remove('expanded'));
+
+    function renderAll() {
+      document.title = `For ${currentConfig.recipientName} | Christmas Gift`;
+      document.getElementById('recipient-name').textContent = currentConfig.recipientName;
+      document.getElementById('card-label-text').textContent = currentConfig.cardLabel || `For ${currentConfig.recipientName}`;
+      document.getElementById('footer-letter-text').textContent = currentConfig.letterText;
+      document.getElementById('footer-letter-sender').textContent = currentConfig.letterSender;
+      const songBtn = document.getElementById('song-link-btn');
+      if (currentConfig.songUrl) { songBtn.href = currentConfig.songUrl; songBtn.classList.remove('hidden'); } else songBtn.classList.add('hidden');
+      const m = currentConfig.spotifyUrl && currentConfig.spotifyUrl.match(/open\.spotify\.com\/(track|album|playlist|episode)\/([a-zA-Z0-9]+)/);
+      if (m) { document.getElementById('spotify-iframe').src = `https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`; spFloat.style.display = 'block'; } else spFloat.style.display = 'none';
+      if (currentConfig.voiceNoteUrl) voiceAudio.src = currentConfig.voiceNoteUrl;
+      initTreeGame(); renderPolaroids(); initGiftBoxesGame(); renderMap();
+    }
+    window.applyCustomConfig = (cfg) => { currentConfig = Object.assign({}, currentConfig, cfg); renderAll(); };
+
+    // Admin #admin (password 3307696) + GitHub Sync + Delete Old Photos
+    const ADMIN_PASS = '3307696';
+    const adminModal = document.getElementById('admin-modal'), passIn = document.getElementById('admin-password-input');
+    const ghOwner = document.getElementById('gh-owner'), ghRepo = document.getElementById('gh-repo'), ghBranch = document.getElementById('gh-branch'), ghToken = document.getElementById('gh-token');
+    const statusEl = document.getElementById('admin-status');
+    let ropePhotosDraft = [], locationPhotosDraft = [], deletedGitHubPaths = [], voiceUrlDraft = '';
+
+    function fileToBase64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(file); }); }
+    function extractRepoPath(url) { const m = url && url.match(/\/assets\/[^?#]+/); return m ? m[0].slice(1) : null; }
+    async function ghGetSha(path) {
+      const res = await fetch(`https://api.github.com/repos/${ghOwner.value.trim()}/${ghRepo.value.trim()}/contents/${path}?ref=${encodeURIComponent(ghBranch.value.trim() || 'main')}`, { headers: { Authorization: `Bearer ${ghToken.value.trim()}`, Accept: 'application/vnd.github+json' } });
+      return res.ok ? (await res.json()).sha || null : null;
+    }
+    async function uploadFileToGitHub(file, folder) {
+      const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const path = `assets/${folder}/${safeName}`, content = await fileToBase64(file), sha = await ghGetSha(path);
+      const res = await fetch(`https://api.github.com/repos/${ghOwner.value.trim()}/${ghRepo.value.trim()}/contents/${path}`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${ghToken.value.trim()}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: `Upload ${safeName}`, content, branch: ghBranch.value.trim() || 'main', ...(sha ? { sha } : {}) }),
+      });
+      if (!res.ok) throw new Error(`Upload failed: ${file.name}`);
+      const data = await res.json();
+      return data.content?.download_url || `/${path}`;
+    }
+    async function deleteFileFromGitHub(path) {
+      const sha = await ghGetSha(path); if (!sha) return;
+      await fetch(`https://api.github.com/repos/${ghOwner.value.trim()}/${ghRepo.value.trim()}/contents/${path}`, {
+        method: 'DELETE', headers: { Authorization: `Bearer ${ghToken.value.trim()}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: `Delete ${path}`, sha, branch: ghBranch.value.trim() || 'main' }),
+      });
+    }
+    function parseCoordsFromMapUrl(url) { const m = url && url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/); return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null; }
+
+    function renderPreviews() {
+      const ropeBox = document.getElementById('rope-photos-preview'); ropeBox.innerHTML = '';
+      ropePhotosDraft.forEach((p, idx) => {
+        const wrap = document.createElement('div'); wrap.className = 'relative w-16 h-16';
+        wrap.innerHTML = `<img src="${p.imageUrl}" class="w-full h-full object-cover rounded-lg border border-velvet-900/20" /><button type="button" data-idx="${idx}" class="del-rope absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-700 text-white text-xs leading-none">&times;</button>`;
+        ropeBox.appendChild(wrap);
+      });
+      ropeBox.querySelectorAll('.del-rope').forEach((btn) => btn.addEventListener('click', () => {
+        const i = Number(btn.dataset.idx), rp = extractRepoPath(ropePhotosDraft[i]?.imageUrl);
+        if (rp) deletedGitHubPaths.push(rp); ropePhotosDraft.splice(i, 1); renderPreviews();
+      }));
+
+      const locBox = document.getElementById('location-photos-preview'); locBox.innerHTML = '';
+      locationPhotosDraft.forEach((l, idx) => {
+        const wrap = document.createElement('div'); wrap.className = 'relative w-16 h-16';
+        wrap.innerHTML = `<img src="${l.imageUrl}" class="w-full h-full object-cover rounded-lg border border-velvet-900/20" /><button type="button" data-idx="${idx}" class="del-loc absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-700 text-white text-xs leading-none">&times;</button>`;
+        locBox.appendChild(wrap);
+      });
+      locBox.querySelectorAll('.del-loc').forEach((btn) => btn.addEventListener('click', () => {
+        const i = Number(btn.dataset.idx), rp = extractRepoPath(locationPhotosDraft[i]?.imageUrl);
+        if (rp) deletedGitHubPaths.push(rp); locationPhotosDraft.splice(i, 1); renderPreviews();
+      }));
+    }
+
+    document.getElementById('clear-rope-photos-btn').addEventListener('click', () => { ropePhotosDraft.forEach((p) => { const rp = extractRepoPath(p.imageUrl); if (rp) deletedGitHubPaths.push(rp); }); ropePhotosDraft = []; renderPreviews(); });
+    document.getElementById('clear-location-photos-btn').addEventListener('click', () => { locationPhotosDraft.forEach((l) => { const rp = extractRepoPath(l.imageUrl); if (rp) deletedGitHubPaths.push(rp); }); locationPhotosDraft = []; renderPreviews(); });
+
+    function checkAdminHash() {
+      if (location.hash === '#admin') {
+        document.getElementById('admin-login-view').classList.remove('hidden'); document.getElementById('admin-editor-view').classList.add('hidden');
+        document.getElementById('admin-error').classList.add('hidden'); passIn.value = ''; adminModal.classList.add('open');
+      }
+    }
+    document.getElementById('admin-login-btn').addEventListener('click', () => {
+      if (passIn.value !== ADMIN_PASS) { document.getElementById('admin-error').classList.remove('hidden'); return; }
+      document.getElementById('admin-login-view').classList.add('hidden'); document.getElementById('admin-editor-view').classList.remove('hidden');
+      ropePhotosDraft = [...(currentConfig.polaroidPhotos || [])]; locationPhotosDraft = [...(currentConfig.mapLocations || [])]; deletedGitHubPaths = []; voiceUrlDraft = currentConfig.voiceNoteUrl || '';
+      document.getElementById('cfg-recipient').value = currentConfig.recipientName || ''; document.getElementById('cfg-song-link').value = currentConfig.songUrl || '';
+      document.getElementById('cfg-location-link').value = currentConfig.locationUrl || ''; document.getElementById('cfg-spotify').value = currentConfig.spotifyUrl || '';
+      document.getElementById('voice-upload-status').textContent = voiceUrlDraft || 'لم يتم رفع مقطع صوتي بعد'; renderPreviews();
+    });
+
+    document.getElementById('add-rope-photos-input').addEventListener('change', async (e) => {
+      const files = [...e.target.files]; if (!files.length) return; statusEl.textContent = 'جاري رفع صور الحبل...';
+      for (const f of files) { const url = ghToken.value.trim() ? await uploadFileToGitHub(f, 'rope') : URL.createObjectURL(f); ropePhotosDraft.push({ imageUrl: url, caption: f.name.replace(/\.[^.]+$/, '') }); }
+      renderPreviews(); statusEl.textContent = 'تمت إضافة صور الحبل.';
+    });
+    document.getElementById('add-location-photos-input').addEventListener('change', async (e) => {
+      const files = [...e.target.files]; if (!files.length) return; statusEl.textContent = 'جاري رفع صور اللوكيشن...';
+      const coords = parseCoordsFromMapUrl(document.getElementById('cfg-location-link').value.trim()) || { lat: 40.7736, lng: -73.9566 };
+      for (const f of files) { const url = ghToken.value.trim() ? await uploadFileToGitHub(f, 'locations') : URL.createObjectURL(f); locationPhotosDraft.push({ ...coords, imageUrl: url, title: 'Memory Spot', description: '' }); }
+      renderPreviews(); statusEl.textContent = 'تمت إضافة صور اللوكيشن.';
+    });
+    document.getElementById('upload-voice-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0]; if (!file) return; statusEl.textContent = 'جاري رفع المقطع الصوتي...';
+      voiceUrlDraft = ghToken.value.trim() ? await uploadFileToGitHub(file, 'voice') : URL.createObjectURL(file);
+      document.getElementById('voice-upload-status').textContent = voiceUrlDraft; statusEl.textContent = 'تم رفع المقطع الصوتي.';
+    });
+
+    function buildNextCfg() {
+      const recipientName = document.getElementById('cfg-recipient').value.trim() || 'Sarah', locationUrl = document.getElementById('cfg-location-link').value.trim();
+      const coords = parseCoordsFromMapUrl(locationUrl);
+      const mapLocations = coords && locationPhotosDraft.length ? locationPhotosDraft.map((item, idx) => (idx === 0 ? { ...item, ...coords } : item)) : locationPhotosDraft;
+      return { recipientName, cardLabel: `For ${recipientName}`, songUrl: document.getElementById('cfg-song-link').value.trim(), locationUrl, spotifyUrl: document.getElementById('cfg-spotify').value.trim(), voiceNoteUrl: voiceUrlDraft, polaroidPhotos: ropePhotosDraft, mapLocations };
+    }
+    document.getElementById('admin-apply-btn').addEventListener('click', () => { window.applyCustomConfig(buildNextCfg()); statusEl.textContent = 'تم التطبيق المباشر.'; });
+    document.getElementById('admin-publish-gh-btn').addEventListener('click', async () => {
+      try {
+        const nextCfg = Object.assign({}, currentConfig, buildNextCfg()); window.applyCustomConfig(nextCfg);
+        if (ghToken.value.trim() && deletedGitHubPaths.length) { for (const p of [...new Set(deletedGitHubPaths)]) await deleteFileFromGitHub(p); deletedGitHubPaths = []; }
+        const path = 'data/gift-config.json', sha = await ghGetSha(path), content = btoa(unescape(encodeURIComponent(JSON.stringify(nextCfg, null, 2))));
+        const res = await fetch(`https://api.github.com/repos/${ghOwner.value.trim()}/${ghRepo.value.trim()}/contents/${path}`, {
+          method: 'PUT', headers: { Authorization: `Bearer ${ghToken.value.trim()}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: `Update gift config for ${nextCfg.recipientName}`, content, branch: ghBranch.value.trim() || 'main', ...(sha ? { sha } : {}) }),
+        });
+        if (!res.ok) throw new Error('فشل حفظ gift-config.json');
+        statusEl.textContent = 'تم النشر وحذف الصور القديمة على GitHub — Vercel هيحدث الموقع تلقائياً.';
+      } catch (err) { statusEl.textContent = `خطأ: ${err.message}`; }
+    });
+    document.getElementById('close-admin-modal').addEventListener('click', () => { adminModal.classList.remove('open'); if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search); });
+    addEventListener('hashchange', checkAdminHash);
+
+    document.querySelectorAll('.reveal').forEach((el) => new IntersectionObserver((e) => { if (e[0].isIntersecting) el.classList.add('visible'); }, { threshold: 0.12 }).observe(el));
+
+    fetch('./data/gift-config.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((remoteCfg) => { if (remoteCfg) Object.assign(currentConfig, remoteCfg); })
+      .catch(() => {})
+      .finally(() => { renderAll(); checkAdminHash(); });
+  </script>
+</body>
+</html>
