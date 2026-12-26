@@ -1,0 +1,46 @@
+{
+  "recipientName": "Sarah",
+  "letterSender": "Always yours, Daniel",
+  "cardLabel": "For Sarah",
+  "songUrl": "https://open.spotify.com/intl-ar/track/4rf1NRUuO9jRXdRSvsYpHC?si=f5ad0e7cae9e4f6e",
+  "locationUrl": "https://maps.app.goo.gl/FkepHAz3RFi3MtT4A",
+  "spotifyUrl": "https://open.spotify.com/track/0bYg9bo50gSsH3LtXe2SQn",
+  "voiceNoteUrl": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+  "letterText": "Every winter reminds me that your presence is the warmest place I know.\nThank you for turning ordinary days into cherished memories and filling every quiet moment with laughter.\nMerry Christmas to the most wonderful part of my life.",
+  "treeOrnamentColors": {
+    "baublePrimary": "#9e192b",
+    "baubleSecondary": "#d4af37",
+    "baubleAccent": "#f5e6c8",
+    "stocking": "#8c1424"
+  },
+  "polaroidPhotos": [
+    {
+      "imageUrl": "https://raw.githubusercontent.com/boddasalem-arch/christmas-gift/main/assets/rope/1798313099617-download__2_.png",
+      "caption": "download (2)"
+    },
+    {
+      "imageUrl": "https://raw.githubusercontent.com/boddasalem-arch/christmas-gift/main/assets/rope/1798313107614-__.png",
+      "caption": "🩷"
+    },
+    {
+      "imageUrl": "https://raw.githubusercontent.com/boddasalem-arch/christmas-gift/main/assets/rope/1798313132345-download__1_.jfif",
+      "caption": "download (1)"
+    }
+  ],
+  "mapLocations": [
+    {
+      "lat": 40.7736,
+      "lng": -73.9566,
+      "imageUrl": "https://raw.githubusercontent.com/boddasalem-arch/christmas-gift/main/assets/locations/1798313159886-ea32f2c59b7e33c9b8112dadb61421da.jpg",
+      "title": "Memory Spot",
+      "description": ""
+    },
+    {
+      "lat": 40.7736,
+      "lng": -73.9566,
+      "imageUrl": "https://raw.githubusercontent.com/boddasalem-arch/christmas-gift/main/assets/locations/1798313164438-Bratislava_romantic_couple_aesthetic___.png",
+      "title": "Memory Spot",
+      "description": ""
+    }
+  ]
+}
