@@ -100,18 +100,61 @@
 
     .floating-letter-card { position: absolute; left: 50%; top: 0; width: 104px; height: 72px; margin-left: -52px; background: linear-gradient(145deg, #fffdf8 0%, #efe2c8 100%); border: 1.5px solid #d4af37; border-radius: 6px; box-shadow: 0 18px 34px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 30; opacity: 0; pointer-events: none; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease; }
 
-    #memory-map { width: 100%; height: 440px; border-radius: 22px; z-index: 1; background: #24050c; }
-    @media (min-width: 768px) { #memory-map { height: 540px; } }
+    .map-frame-shell {
+      position: relative;
+      width: 100%;
+      height: 440px;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #24050c;
+    }
+    @media (min-width: 768px) { .map-frame-shell { height: 540px; } }
+
+    #memory-map { width: 100%; height: 100%; z-index: 1; background: #24050c; }
     .leaflet-container { font-family: 'Inter', sans-serif !important; background: #24050c !important; }
     .leaflet-tile-pane { filter: sepia(0.32) hue-rotate(308deg) saturate(1.15) brightness(0.86) contrast(1.06); }
     .leaflet-control-zoom a { background-color: #3a0b15 !important; color: #f5e6c8 !important; border-color: rgba(212, 175, 55, 0.35) !important; }
-    .photo-pin-wrapper { position: relative; width: 74px; height: 86px; display: flex; align-items: flex-start; justify-content: center; cursor: pointer; transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
-    .photo-pin-wrapper:hover { transform: translateY(-7px) scale(1.1); }
-    .photo-pin-circle { width: 70px; height: 70px; border-radius: 14px; border: 2.5px solid #d4af37; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65); overflow: hidden; background: #3a0b15; position: relative; z-index: 2; }
-    .photo-pin-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Separate floating red pins layered above Google Maps Embed */
+    #map-overlay-pins {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .red-pin-marker {
+      position: absolute;
+      width: 72px;
+      height: 90px;
+      transform: translate(-50%, -88%) rotate(var(--pin-tilt, 0deg));
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .red-pin-marker:hover { transform: translate(-50%, -98%) scale(1.08) rotate(0deg); z-index: 30; }
+    .red-pin-head {
+      width: 66px;
+      height: 66px;
+      margin: 0 auto;
+      border-radius: 16px;
+      background: #c81e32;
+      border: 3px solid #d92b3f;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(212, 175, 55, 0.65);
+      overflow: hidden;
+    }
+    .red-pin-head img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .red-pin-pointer {
+      width: 0;
+      height: 0;
+      margin: -2px auto 0;
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+      border-top: 18px solid #c81e32;
+      filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55));
+    }
 
     .spotify-floating { position: fixed; left: 16px; bottom: 16px; z-index: 940; width: 58px; height: 58px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(212, 175, 55, 0.55); background: rgba(36, 5, 12, 0.94); transition: width 0.35s ease, height 0.35s ease; }
-    .spotify-floating.expanded { width: min(320px, calc(100vw - 32px)); height: 152px; }
+    .spotify-floating.expanded { width: min(340px, calc(100vw - 32px)); height: min(352px, 70vh); }
     .spotify-floating.expanded .spotify-mini-btn { display: none; }
     .spotify-expanded-inner { display: none; width: 100%; height: 100%; position: relative; }
     .spotify-floating.expanded .spotify-expanded-inner { display: block; }
@@ -135,7 +178,7 @@
   <div id="spotify-floating" class="spotify-floating" style="display:none;">
     <button id="spotify-expand-btn" type="button" class="spotify-mini-btn w-full h-full flex items-center justify-center text-champagne-400 text-xl">♪</button>
     <div class="spotify-expanded-inner">
-      <button id="spotify-collapse-btn" type="button" class="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-velvet-950/90 text-champagne-100 text-xs">&times;</button>
+      <button id="spotify-collapse-btn" type="button" class="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-velvet-950/90 text-champagne-100 text-sm">&times;</button>
       <iframe id="spotify-iframe" class="w-full h-full border-0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
     </div>
   </div>
@@ -240,14 +283,18 @@
       </div>
     </section>
 
-    <!-- 5. INTERACTIVE MEMORY MAP -->
+    <!-- 5. GOOGLE MAPS EMBED + SEPARATE FLOATING PHOTO PINS OVERLAY -->
     <section class="w-full max-w-5xl mx-auto px-4 sm:px-8 py-12 md:py-20 reveal">
       <div class="bg-velvet-950/65 backdrop-blur-md rounded-[30px] p-2.5 sm:p-4 shadow-[0_30px_70px_-18px_rgba(0,0,0,0.72)] border border-champagne-400/30">
-        <div id="memory-map"></div>
+        <div class="map-frame-shell">
+          <div id="map-embed-container" class="w-full h-full hidden"></div>
+          <div id="memory-map"></div>
+          <div id="map-overlay-pins"></div>
+        </div>
       </div>
     </section>
 
-    <!-- 6. FOOTER MESSAGE (EXACT REFERENCE DESIGN) -->
+    <!-- 6. FOOTER MESSAGE -->
     <footer class="w-full max-w-3xl mx-auto px-6 sm:px-10 pt-14 pb-28 md:pt-20 md:pb-36 text-center reveal">
       <div class="bg-velvet-950/45 backdrop-blur-sm border border-champagne-400/20 rounded-[32px] px-7 py-12 sm:px-14 sm:py-16 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
         <div class="w-12 h-[1px] bg-champagne-400/75 mx-auto mb-9"></div>
@@ -302,7 +349,7 @@
       </div>
 
       <div id="admin-editor-view" class="space-y-3.5 hidden max-h-[80vh] overflow-y-auto pr-1 text-right" dir="rtl">
-        <h2 class="font-display text-3xl text-velvet-900">لوحة تحكم الهدية (GitHub → Vercel)</h2>
+        <h2 class="font-display text-3xl text-velvet-900 pl-10">لوحة تحكم الهدية (GitHub → Vercel)</h2>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-champagne-200/70 p-3.5 rounded-2xl border border-velvet-900/15">
           <input id="gh-owner" type="text" placeholder="GitHub Owner" class="rounded-xl border border-velvet-900/20 bg-white px-3 py-2 text-xs" />
@@ -314,8 +361,24 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input id="cfg-recipient" type="text" placeholder="2. الاسم" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
           <input id="cfg-song-link" type="url" placeholder="3. لينك الأغنية" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
-          <input id="cfg-location-link" type="url" placeholder="4. لينك اللوكيشن (Google Maps)" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
-          <input id="cfg-spotify" type="url" placeholder="5. لينك الموسيقى (Spotify)" class="rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
+          <label for="cfg-letter-text" class="block text-sm font-medium">كلام الرسالة</label>
+          <textarea id="cfg-letter-text" rows="4" placeholder="اكتب نص الرسالة هنا..." class="w-full rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2.5 text-sm"></textarea>
+        </div>
+
+        <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="cfg-map-embed" class="block text-sm font-medium">4. تضمين Google Maps (HTML iframe)</label>
+            <button id="clear-map-embed-btn" type="button" class="text-xs text-red-700 underline">تفريغ</button>
+          </div>
+          <textarea id="cfg-map-embed" rows="2" dir="ltr" placeholder='<iframe src="https://www.google.com/maps/embed?..." ...></iframe>' class="w-full rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2 text-xs font-mono"></textarea>
+        </div>
+
+        <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
+          <label for="cfg-spotify-embed" class="block text-sm font-medium">5. تضمين Spotify (HTML iframe)</label>
+          <textarea id="cfg-spotify-embed" rows="3" dir="ltr" placeholder='<iframe src="https://open.spotify.com/embed/..." ...></iframe>' class="w-full rounded-xl border border-velvet-900/20 bg-white px-3.5 py-2 text-xs font-mono"></textarea>
         </div>
 
         <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
@@ -345,7 +408,7 @@
 
         <div class="bg-white/80 p-3.5 rounded-2xl border border-velvet-900/15 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-medium">7. صور اللوكيشن</span>
+            <span class="text-sm font-medium">7. صور اللوكيشن (تظهر عشوائياً فوق المابس)</span>
             <div class="flex gap-2">
               <button id="clear-location-photos-btn" type="button" class="rounded-xl border border-red-700/50 text-red-700 px-3 py-1.5 text-xs">مسح الكل</button>
               <label class="cursor-pointer rounded-xl bg-velvet-900 text-champagne-100 px-3.5 py-1.5 text-xs font-medium">
@@ -373,8 +436,8 @@
       letterSender: 'Always yours, Daniel',
       cardLabel: 'For Sarah',
       songUrl: '',
-      locationUrl: '',
-      spotifyUrl: 'https://open.spotify.com/track/0bYg9bo50gSsH3LtXe2SQn',
+      mapEmbedHtml: '<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3412.729022525136!2d29.902993023848392!3d31.200525962872582!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14f5c3edf4511a87%3A0x1bde4eb824b5bff3!2z2YHZhtiv2YIg2YTZiCDZhdiq2LHZiNio2YjZhA!5e0!3m2!1sar!2seg!4v1798313718842!5m2!1sar!2seg" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>',
+      spotifyEmbedHtml: '<iframe data-testid="embed-iframe" style="border-radius:12px" src="https://open.spotify.com/embed/track/4rf1NRUuO9jRXdRSvsYpHC?utm_source=generator&si=237bbaf461d148aa" width="100%" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>',
       voiceNoteUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
       letterText: 'Every winter reminds me that your presence is the warmest place I know.\nThank you for turning ordinary days into cherished memories and filling every quiet moment with laughter.\nMerry Christmas to the most wonderful part of my life.',
       treeOrnamentColors: { baublePrimary: '#9e192b', baubleSecondary: '#d4af37', baubleAccent: '#f5e6c8', stocking: '#8c1424' },
@@ -382,18 +445,33 @@
         { imageUrl: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=700&q=80', caption: 'Our first Christmas Eve', date: 'Dec 24' },
         { imageUrl: 'https://images.unsplash.com/photo-1511988617509-a57c8a288659?auto=format&fit=crop&w=700&q=80', caption: 'Golden lights & laughter', date: 'Dec 19' },
         { imageUrl: 'https://images.unsplash.com/photo-1482517967863-00e15c9b44be?auto=format&fit=crop&w=700&q=80', caption: 'Warm winter evenings', date: 'Nov 28' },
-        { imageUrl: 'https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=700&q=80', caption: 'Every little detail', date: 'Dec 12' },
-        { imageUrl: 'https://images.unsplash.com/photo-1513297887119-d46091b24bfa?auto=format&fit=crop&w=700&q=80', caption: 'Unforgettable memories', date: 'Dec 25' },
       ],
       mapLocations: [
-        { lat: 40.7736, lng: -73.9566, imageUrl: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=700&q=80', title: 'The First Place We Met', description: 'That quiet café corner where a single cup of coffee turned into hours of talking.' },
-        { lat: 40.7614, lng: -73.9776, imageUrl: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=700&q=80', title: 'Under the City Lights', description: 'Our favorite evening walk beneath the glowing winter streets.' },
-        { lat: 40.7829, lng: -73.9654, imageUrl: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=700&q=80', title: 'Our Winter Bench', description: 'Cold air, warm hands, and a memory I will keep forever.' },
+        { lat: 31.2005, lng: 29.9030, imageUrl: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=700&q=80', title: 'The First Place We Met', description: 'That quiet café corner where a single cup of coffee turned into hours of talking.' },
+        { lat: 31.2156, lng: 29.9553, imageUrl: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=700&q=80', title: 'Under the City Lights', description: 'Our favorite evening walk beneath the glowing winter streets.' },
+        { lat: 31.2089, lng: 29.9187, imageUrl: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=700&q=80', title: 'Our Winter Bench', description: 'Cold air, warm hands, and a memory I will keep forever.' },
       ],
     };
 
     let currentConfig = JSON.parse(JSON.stringify(CONFIG));
-    let leafletMap = null, mapMarkersLayer = null, audioCtx = null;
+    let leafletMap = null, audioCtx = null;
+
+    function extractEmbedSrc(input, allowedHosts) {
+      if (!input) return '';
+      const trimmed = input.trim();
+      let rawSrc = trimmed;
+      if (trimmed.toLowerCase().includes('<iframe')) {
+        const doc = new DOMParser().parseFromString(trimmed, 'text/html');
+        const iframe = doc.querySelector('iframe');
+        rawSrc = iframe ? (iframe.getAttribute('src') || '') : '';
+      }
+      try {
+        const url = new URL(rawSrc);
+        const hostOk = allowedHosts.some((h) => url.hostname === h || url.hostname.endsWith('.' + h));
+        if (url.protocol === 'https:' && hostOk) return url.toString();
+      } catch (_) {}
+      return '';
+    }
 
     function playChime(freq = 880) {
       try {
@@ -424,7 +502,6 @@
       requestAnimationFrame(drawSnow);
     })();
 
-    // Reference Tree Game (Baubles, Star, Stocking, Candy Cane + Sparkles + Drag & Tap)
     const TREE_SPOTS = [
       { x: 49, y: 21 }, { x: 42, y: 34 }, { x: 58, y: 35 }, { x: 36, y: 49 },
       { x: 50, y: 47 }, { x: 63, y: 50 }, { x: 31, y: 64 }, { x: 45, y: 63 },
@@ -444,15 +521,9 @@
       ];
     }
     function renderOrnamentSvg(o) {
-      if (o.type === 'star') {
-        return `<svg viewBox="0 0 64 64" width="${o.size}" height="${o.size}"><defs><radialGradient id="sg-${o.id}" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="55%" stop-color="${o.color}"/><stop offset="100%" stop-color="#9e7b1b"/></radialGradient></defs><circle cx="32" cy="7" r="4" fill="none" stroke="#f5e6c8" stroke-width="1.6"/><polygon points="32,12 39,25 54,27 43,38 46,53 32,45 18,53 21,38 10,27 25,25" fill="url(#sg-${o.id})" stroke="#d4af37" stroke-width="1.1"/></svg>`;
-      }
-      if (o.type === 'stocking') {
-        return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><defs><linearGradient id="st-${o.id}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="45%" stop-color="${o.color}"/><stop offset="100%" stop-color="#3b050e"/></linearGradient></defs><path d="M24,14 L44,14 L44,37 C44,45 41,51 33,55 L23,60 C16,63 9,59 9,52 C9,47 13,44 19,42 L24,40 Z" fill="url(#st-${o.id})" stroke="#d4af37" stroke-width="1.2"/><rect x="21" y="9" width="26" height="10" rx="4" fill="#faf4e6" stroke="#d4af37" stroke-width="1"/><path d="M25,41 L43,34" stroke="#f5e6c8" stroke-width="3.5" stroke-linecap="round"/></svg>`;
-      }
-      if (o.type === 'candy') {
-        return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><path d="M20,58 L20,27 C20,14 44,14 44,27" fill="none" stroke="#fffdf9" stroke-width="10" stroke-linecap="round"/><path d="M20,58 L20,27 C20,14 44,14 44,27" fill="none" stroke="${o.color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="7 8"/><circle cx="32" cy="8" r="3.5" fill="none" stroke="#d4af37" stroke-width="1.5"/></svg>`;
-      }
+      if (o.type === 'star') return `<svg viewBox="0 0 64 64" width="${o.size}" height="${o.size}"><defs><radialGradient id="sg-${o.id}" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="55%" stop-color="${o.color}"/><stop offset="100%" stop-color="#9e7b1b"/></radialGradient></defs><circle cx="32" cy="7" r="4" fill="none" stroke="#f5e6c8" stroke-width="1.6"/><polygon points="32,12 39,25 54,27 43,38 46,53 32,45 18,53 21,38 10,27 25,25" fill="url(#sg-${o.id})" stroke="#d4af37" stroke-width="1.1"/></svg>`;
+      if (o.type === 'stocking') return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><defs><linearGradient id="st-${o.id}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="45%" stop-color="${o.color}"/><stop offset="100%" stop-color="#3b050e"/></linearGradient></defs><path d="M24,14 L44,14 L44,37 C44,45 41,51 33,55 L23,60 C16,63 9,59 9,52 C9,47 13,44 19,42 L24,40 Z" fill="url(#st-${o.id})" stroke="#d4af37" stroke-width="1.2"/><rect x="21" y="9" width="26" height="10" rx="4" fill="#faf4e6" stroke="#d4af37" stroke-width="1"/><path d="M25,41 L43,34" stroke="#f5e6c8" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+      if (o.type === 'candy') return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><path d="M20,58 L20,27 C20,14 44,14 44,27" fill="none" stroke="#fffdf9" stroke-width="10" stroke-linecap="round"/><path d="M20,58 L20,27 C20,14 44,14 44,27" fill="none" stroke="${o.color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="7 8"/><circle cx="32" cy="8" r="3.5" fill="none" stroke="#d4af37" stroke-width="1.5"/></svg>`;
       return `<svg viewBox="0 0 64 72" width="${o.size}" height="${Math.round(o.size * 1.12)}"><defs><radialGradient id="bg-${o.id}" cx="32%" cy="28%" r="68%"><stop offset="0%" stop-color="${o.highlight}"/><stop offset="38%" stop-color="${o.color}"/><stop offset="100%" stop-color="#24040a"/></radialGradient></defs><rect x="26" y="9" width="12" height="9" rx="2" fill="#e6c667" stroke="#8c6814" stroke-width="1"/><circle cx="32" cy="6" r="4" fill="none" stroke="#f5e6c8" stroke-width="1.6"/><circle cx="32" cy="41" r="23" fill="url(#bg-${o.id})" stroke="rgba(245,230,200,0.45)" stroke-width="1"/><ellipse cx="24" cy="31" rx="6" ry="10" transform="rotate(-24 24 31)" fill="rgba(255,255,255,0.34)"/></svg>`;
     }
     function spawnSparkle(stage, leftPct, topPct) {
@@ -526,11 +597,10 @@
       svg.innerHTML = `<path d="${d}" fill="none" stroke="#d4af37" stroke-width="3" opacity="0.78" />`;
     }
 
-    // Reference 3 Velvet Gift Boxes Shell Game
     const BOX_PALETTES = [
-      { body: '#7f1428', bodyDark: '#470612', ribbon: '#d4af37', ribbonLight: '#fff3bd' },
-      { body: '#144732', bodyDark: '#072418', ribbon: '#f5e6c8', ribbonLight: '#ffffff' },
-      { body: '#8c6528', bodyDark: '#4a320d', ribbon: '#faf4e6', ribbonLight: '#ffffff' },
+      { body: '#7f1428', ribbon: '#d4af37', ribbonLight: '#fff3bd' },
+      { body: '#144732', ribbon: '#f5e6c8', ribbonLight: '#ffffff' },
+      { body: '#8c6528', ribbon: '#faf4e6', ribbonLight: '#ffffff' },
     ];
     let gameStarted = false, gameShuffled = false, winningBoxIndex = 1, boxSlots = [], currentOrder = [0, 1, 2];
     function getBoxX(slotIdx) { return (slotIdx - 1) * (innerWidth < 640 ? 118 : 225); }
@@ -569,22 +639,40 @@
       }, { threshold: 0.42 }).observe(document.getElementById('gift-game-section'));
     }
 
-    function renderMap() {
-      if (leafletMap) leafletMap.remove();
-      const first = currentConfig.mapLocations[0] || { lat: 40.7736, lng: -73.9566 };
-      leafletMap = L.map('memory-map', { center: [first.lat, first.lng], zoom: 12, zoomControl: false, scrollWheelZoom: false });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(leafletMap);
-      mapMarkersLayer = L.layerGroup().addTo(leafletMap);
-      currentConfig.mapLocations.forEach((loc) => {
-        const icon = L.divIcon({ className: '', html: `<div class="photo-pin-wrapper"><div class="photo-pin-circle"><img src="${loc.imageUrl}" /></div></div>`, iconSize: [74, 86], iconAnchor: [37, 43] });
-        const m = L.marker([loc.lat, loc.lng], { icon }).addTo(mapMarkersLayer);
-        m.on('click', () => {
+    function renderOverlayPins(locs) {
+      const overlay = document.getElementById('map-overlay-pins');
+      overlay.innerHTML = '';
+      const list = Array.isArray(locs) ? locs : [];
+      const tilts = [-8, 6, -5, 9, -7, 4];
+
+      list.forEach((loc, idx) => {
+        // Deterministic spread inside the map frame while looking scattered
+        const seed = ((idx + 1) * 73) % 100;
+        const leftPct = list.length === 1 ? 52 : 16 + ((idx * 34 + seed * 0.22) % 68);
+        const topPct = list.length === 1 ? 56 : 26 + ((idx * 29 + (100 - seed) * 0.24) % 54);
+        const pin = document.createElement('button');
+        pin.type = 'button';
+        pin.className = 'red-pin-marker';
+        pin.style.left = `${leftPct}%`;
+        pin.style.top = `${topPct}%`;
+        pin.style.setProperty('--pin-tilt', `${tilts[idx % tilts.length]}deg`);
+        pin.innerHTML = `<div class="red-pin-head"><img src="${loc.imageUrl}" alt="${loc.title || 'Memory'}" /></div><div class="red-pin-pointer"></div>`;
+        pin.addEventListener('click', () => {
           document.getElementById('loc-modal-img').src = loc.imageUrl;
-          document.getElementById('loc-modal-title').textContent = loc.title;
-          document.getElementById('loc-modal-desc').textContent = loc.description;
+          document.getElementById('loc-modal-title').textContent = loc.title || 'Memory Spot';
+          document.getElementById('loc-modal-desc').textContent = loc.description || '';
           document.getElementById('location-modal').classList.add('open');
         });
+        overlay.appendChild(pin);
       });
+    }
+
+    function renderLeafletFallback(locs) {
+      if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+      const first = (locs && locs[0]) || { lat: 31.2005, lng: 29.9030 };
+      leafletMap = L.map('memory-map', { center: [first.lat, first.lng], zoom: 13, zoomControl: true, scrollWheelZoom: false });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(leafletMap);
+      setTimeout(() => leafletMap && leafletMap.invalidateSize(), 150);
     }
 
     const voiceAudio = document.getElementById('persistent-voice-audio'), voiceBtn = document.getElementById('voice-play-btn'), voiceBar = document.getElementById('voice-progress-bar'), floatAudio = document.getElementById('floating-audio'), floatBtn = document.getElementById('floating-play-btn'), letterModal = document.getElementById('letter-modal');
@@ -595,8 +683,8 @@
     voiceAudio.addEventListener('timeupdate', () => { if (voiceAudio.duration) voiceBar.style.width = `${(voiceAudio.currentTime / voiceAudio.duration) * 100}%`; });
 
     function openLetterModal() {
-      document.getElementById('modal-letter-text').textContent = currentConfig.letterText;
-      document.getElementById('modal-letter-sender').textContent = currentConfig.letterSender;
+      document.getElementById('modal-letter-text').textContent = currentConfig.letterText || '';
+      document.getElementById('modal-letter-sender').textContent = currentConfig.letterSender || '';
       document.getElementById('voice-player-box').classList.toggle('hidden', !currentConfig.voiceNoteUrl);
       letterModal.classList.add('open'); floatAudio.classList.remove('visible');
     }
@@ -609,16 +697,39 @@
 
     function renderAll() {
       document.title = `For ${currentConfig.recipientName} | Christmas Gift`;
-      document.getElementById('recipient-name').textContent = currentConfig.recipientName;
-      document.getElementById('card-label-text').textContent = currentConfig.cardLabel || `For ${currentConfig.recipientName}`;
-      document.getElementById('footer-letter-text').textContent = currentConfig.letterText;
-      document.getElementById('footer-letter-sender').textContent = currentConfig.letterSender;
+      document.getElementById('recipient-name').textContent = currentConfig.recipientName || 'Sarah';
+      document.getElementById('card-label-text').textContent = currentConfig.cardLabel || `For ${currentConfig.recipientName || 'Sarah'}`;
+      document.getElementById('footer-letter-text').textContent = currentConfig.letterText || '';
+      document.getElementById('modal-letter-text').textContent = currentConfig.letterText || '';
+      document.getElementById('footer-letter-sender').textContent = currentConfig.letterSender || '';
+
       const songBtn = document.getElementById('song-link-btn');
       if (currentConfig.songUrl) { songBtn.href = currentConfig.songUrl; songBtn.classList.remove('hidden'); } else songBtn.classList.add('hidden');
-      const m = currentConfig.spotifyUrl && currentConfig.spotifyUrl.match(/open\.spotify\.com\/(track|album|playlist|episode)\/([a-zA-Z0-9]+)/);
-      if (m) { document.getElementById('spotify-iframe').src = `https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`; spFloat.style.display = 'block'; } else spFloat.style.display = 'none';
+
+      const spIframe = document.getElementById('spotify-iframe');
+      const spSrc = extractEmbedSrc(currentConfig.spotifyEmbedHtml, ['open.spotify.com']);
+      if (spSrc) { spIframe.src = spSrc; spFloat.style.display = 'block'; } else { spIframe.removeAttribute('src'); spFloat.style.display = 'none'; }
+
+      const locs = currentConfig.mapLocations || [];
+      const mapEl = document.getElementById('memory-map');
+      const mapEmbedWrap = document.getElementById('map-embed-container');
+      const mapSrc = extractEmbedSrc(currentConfig.mapEmbedHtml, ['google.com', 'google.com.eg', 'maps.google.com']);
+
+      if (mapSrc) {
+        if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+        mapEl.classList.add('hidden');
+        mapEmbedWrap.classList.remove('hidden');
+        mapEmbedWrap.innerHTML = `<iframe src="${mapSrc}" class="w-full h-full border-0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+      } else {
+        mapEmbedWrap.classList.add('hidden');
+        mapEmbedWrap.innerHTML = '';
+        mapEl.classList.remove('hidden');
+        renderLeafletFallback(locs);
+      }
+      renderOverlayPins(locs);
+
       if (currentConfig.voiceNoteUrl) voiceAudio.src = currentConfig.voiceNoteUrl;
-      initTreeGame(); renderPolaroids(); initGiftBoxesGame(); renderMap();
+      initTreeGame(); renderPolaroids(); initGiftBoxesGame();
     }
     window.applyCustomConfig = (cfg) => { currentConfig = Object.assign({}, currentConfig, cfg); renderAll(); };
 
@@ -653,7 +764,6 @@
         body: JSON.stringify({ message: `Delete ${path}`, sha, branch: ghBranch.value.trim() || 'main' }),
       });
     }
-    function parseCoordsFromMapUrl(url) { const m = url && url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/); return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null; }
 
     function renderPreviews() {
       const ropeBox = document.getElementById('rope-photos-preview'); ropeBox.innerHTML = '';
@@ -679,6 +789,7 @@
       }));
     }
 
+    document.getElementById('clear-map-embed-btn').addEventListener('click', () => { document.getElementById('cfg-map-embed').value = ''; });
     document.getElementById('clear-rope-photos-btn').addEventListener('click', () => { ropePhotosDraft.forEach((p) => { const rp = extractRepoPath(p.imageUrl); if (rp) deletedGitHubPaths.push(rp); }); ropePhotosDraft = []; renderPreviews(); });
     document.getElementById('clear-location-photos-btn').addEventListener('click', () => { locationPhotosDraft.forEach((l) => { const rp = extractRepoPath(l.imageUrl); if (rp) deletedGitHubPaths.push(rp); }); locationPhotosDraft = []; renderPreviews(); });
 
@@ -692,9 +803,13 @@
       if (passIn.value !== ADMIN_PASS) { document.getElementById('admin-error').classList.remove('hidden'); return; }
       document.getElementById('admin-login-view').classList.add('hidden'); document.getElementById('admin-editor-view').classList.remove('hidden');
       ropePhotosDraft = [...(currentConfig.polaroidPhotos || [])]; locationPhotosDraft = [...(currentConfig.mapLocations || [])]; deletedGitHubPaths = []; voiceUrlDraft = currentConfig.voiceNoteUrl || '';
-      document.getElementById('cfg-recipient').value = currentConfig.recipientName || ''; document.getElementById('cfg-song-link').value = currentConfig.songUrl || '';
-      document.getElementById('cfg-location-link').value = currentConfig.locationUrl || ''; document.getElementById('cfg-spotify').value = currentConfig.spotifyUrl || '';
-      document.getElementById('voice-upload-status').textContent = voiceUrlDraft || 'لم يتم رفع مقطع صوتي بعد'; renderPreviews();
+      document.getElementById('cfg-recipient').value = currentConfig.recipientName || '';
+      document.getElementById('cfg-song-link').value = currentConfig.songUrl || '';
+      document.getElementById('cfg-letter-text').value = currentConfig.letterText || '';
+      document.getElementById('cfg-map-embed').value = currentConfig.mapEmbedHtml || '';
+      document.getElementById('cfg-spotify-embed').value = currentConfig.spotifyEmbedHtml || '';
+      document.getElementById('voice-upload-status').textContent = voiceUrlDraft || 'لم يتم رفع مقطع صوتي بعد';
+      renderPreviews();
     });
 
     document.getElementById('add-rope-photos-input').addEventListener('change', async (e) => {
@@ -704,8 +819,8 @@
     });
     document.getElementById('add-location-photos-input').addEventListener('change', async (e) => {
       const files = [...e.target.files]; if (!files.length) return; statusEl.textContent = 'جاري رفع صور اللوكيشن...';
-      const coords = parseCoordsFromMapUrl(document.getElementById('cfg-location-link').value.trim()) || { lat: 40.7736, lng: -73.9566 };
-      for (const f of files) { const url = ghToken.value.trim() ? await uploadFileToGitHub(f, 'locations') : URL.createObjectURL(f); locationPhotosDraft.push({ ...coords, imageUrl: url, title: 'Memory Spot', description: '' }); }
+      const fallback = (currentConfig.mapLocations && currentConfig.mapLocations[0]) || { lat: 31.2005, lng: 29.9030 };
+      for (const f of files) { const url = ghToken.value.trim() ? await uploadFileToGitHub(f, 'locations') : URL.createObjectURL(f); locationPhotosDraft.push({ lat: fallback.lat, lng: fallback.lng, imageUrl: url, title: 'Memory Spot', description: '' }); }
       renderPreviews(); statusEl.textContent = 'تمت إضافة صور اللوكيشن.';
     });
     document.getElementById('upload-voice-input').addEventListener('change', async (e) => {
@@ -715,10 +830,21 @@
     });
 
     function buildNextCfg() {
-      const recipientName = document.getElementById('cfg-recipient').value.trim() || 'Sarah', locationUrl = document.getElementById('cfg-location-link').value.trim();
-      const coords = parseCoordsFromMapUrl(locationUrl);
-      const mapLocations = coords && locationPhotosDraft.length ? locationPhotosDraft.map((item, idx) => (idx === 0 ? { ...item, ...coords } : item)) : locationPhotosDraft;
-      return { recipientName, cardLabel: `For ${recipientName}`, songUrl: document.getElementById('cfg-song-link').value.trim(), locationUrl, spotifyUrl: document.getElementById('cfg-spotify').value.trim(), voiceNoteUrl: voiceUrlDraft, polaroidPhotos: ropePhotosDraft, mapLocations };
+      const recipientName = document.getElementById('cfg-recipient').value.trim() || 'Sarah';
+      const letterText = document.getElementById('cfg-letter-text').value.trim() || currentConfig.letterText;
+      const mapEmbedHtml = document.getElementById('cfg-map-embed').value.trim();
+      const spotifyEmbedHtml = document.getElementById('cfg-spotify-embed').value.trim();
+      return {
+        recipientName,
+        cardLabel: `For ${recipientName}`,
+        letterText,
+        songUrl: document.getElementById('cfg-song-link').value.trim(),
+        mapEmbedHtml,
+        spotifyEmbedHtml,
+        voiceNoteUrl: voiceUrlDraft,
+        polaroidPhotos: ropePhotosDraft,
+        mapLocations: locationPhotosDraft,
+      };
     }
     document.getElementById('admin-apply-btn').addEventListener('click', () => { window.applyCustomConfig(buildNextCfg()); statusEl.textContent = 'تم التطبيق المباشر.'; });
     document.getElementById('admin-publish-gh-btn').addEventListener('click', async () => {
